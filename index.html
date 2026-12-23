@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121029">
+<title>MTC FARM ASSISTANT</title>
+<style>
+:root{color-scheme:dark;--fundo:#121029;--painel:#1d1a3d;--linha:#353066;--texto:#f1efff;--suave:#aaa5d1;--chip:#ffc43d;--acao:#7c6cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fundo);color:var(--texto);font-family:system-ui,Roboto,sans-serif;line-height:1.45;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+header,main{max-width:520px;margin:auto;padding:16px}
+header{padding-top:calc(20px + env(safe-area-inset-top,0px));font-weight:800;font-size:1.15rem;border-bottom:3px solid var(--chip)}
+h2{font-size:1rem;margin:24px 0 10px}
+.painel{background:var(--painel);border:1px solid var(--linha);border-radius:18px;padding:18px}
+.saldo{font-size:2.8rem;font-weight:800;color:var(--chip);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.suave{color:var(--suave);font-size:.9rem}
+progress{width:100%;height:14px;margin:10px 0 4px;accent-color:var(--chip)}
+label{display:block;margin:12px 0 4px}
+input,button{font:inherit;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--linha)}
+input{background:var(--fundo);color:var(--texto);padding:0 12px}
+button{background:var(--acao);color:#fff;font-weight:700;border:0;margin-top:12px}
+.modulo{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+.modulo span{color:var(--chip);font-size:.8rem;white-space:nowrap}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;background:var(--painel);border-top:1px solid var(--linha);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+nav button{margin:0;background:transparent;color:var(--suave)}
+nav button.ativo{background:var(--acao);color:#fff}
+#erro{display:none;background:#8d1f45;padding:12px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="erro" role="alert"></div>
+<script>
+window.onerror=function(m,f,l){var e=document.getElementById('erro');e.style.display='block';e.textContent='Erro: '+m+' (linha '+l+')';};
+</script>
+<header>MTC FARM ASSISTANT</header>
+<main>
+  <section id="inicio">
+    <h2>Saldo de Battle Chips</h2>
+    <div class="painel">
+      <div class="saldo" id="saldoTela">0</div>
+      <h2>Meta de farm</h2>
+      <progress id="barra" max="100" value="0" aria-label="Progresso da meta"></progress>
+      <p class="suave" id="resumo"></p>
+    </div>
+    <h2>Atualizar valores</h2>
+    <div class="painel">
+      <label for="saldo">Saldo atual</label>
+      <input id="saldo" type="number" inputmode="numeric" min="0" placeholder="Ex.: 250000">
+      <label for="meta">Meta</label>
+      <input id="meta" type="number" inputmode="numeric" min="0" placeholder="Ex.: 1000000">
+      <button id="salvar">Salvar valores</button>
+      <p class="suave" id="aviso" role="status"></p>
+    </div>
+  </section>
+  <section id="modulos" hidden>
+    <h2>Módulos</h2>
+    <div id="lista"></div>
+  </section>
+</main>
+<nav>
+  <button class="ativo" data-tela="inicio">Início</button>
+  <button data-tela="modulos">Módulos</button>
+</nav>
+<script>
+var CHAVE='mtcFarm';
+var dados={saldo:0,meta:0};
+var $=function(id){return document.getElementById(id);};
+var num=function(n){return n.toLocaleString('pt-BR');};
+
+try{
+  var s=JSON.parse(localStorage.getItem(CHAVE));
+  if(s){dados.saldo=Number(s.saldo)||0;dados.meta=Number(s.meta)||0;}
+}catch(e){$('aviso').textContent='Não foi possível ler os dados salvos.';}
+
+function mostrar(){
+  var pct=dados.meta?Math.min(100,Math.floor(dados.saldo/dados.meta*100)):0;
+  $('saldoTela').textContent=num(dados.saldo);
+  $('barra').value=pct;
+  $('resumo').textContent=!dados.meta?'Defina sua meta abaixo.':
+    dados.saldo>=dados.meta?'Meta de '+num(dados.meta)+' alcançada!':
+    pct+'% de '+num(dados.meta)+'. Faltam '+num(dados.meta-dados.saldo)+'.';
+}
+
+$('salvar').onclick=function(){
+  var a=Number($('saldo').value||dados.saldo),b=Number($('meta').value||dados.meta);
+  if(a<0||b<0){$('aviso').textContent='Use apenas números positivos.';return;}
+  dados={saldo:Math.floor(a),meta:Math.floor(b)};
+  mostrar();
+  try{localStorage.setItem(CHAVE,JSON.stringify(dados));$('aviso').textContent='Valores salvos.';}
+  catch(e){$('aviso').textContent='O navegador não permitiu salvar.';}
+  $('saldo').value=$('meta').value='';
+};
+
+[['Elenco','Organize seus campeões'],['Equipes','Sugestões para as Arenas'],['Sessões','Battle Chips por hora'],['Cristais e Units','Calcule compras e médias'],['Estratégias','Dicas de Arena']].forEach(function(m){
+  $('lista').insertAdjacentHTML('beforeend','<div class="painel modulo"><div><strong>'+m[0]+'</strong><p class="suave">'+m[1]+'</p></div><span>Em breve</span></div>');
+});
+
+var botoes=document.querySelectorAll('nav button');
+botoes.forEach(function(b){
+  b.onclick=function(){
+    botoes.forEach(function(x){x.classList.toggle('ativo',x===b);});
+    $('inicio').hidden=b.dataset.tela!=='inicio';
+    $('modulos').hidden=b.dataset.tela!=='modulos';
+    window.scrollTo(0,0);
+  };
+});
+mostrar();
+</script>
+</body>
+</html>
